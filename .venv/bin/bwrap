@@ -49,23 +49,20 @@ def solve_once():
             pass
         raise RuntimeError("no prompt in readflag output: %r" % text)
 
-    # Expression is a left-nested chain of non-negative integers and +/-
-    # operators, e.g. "((((((a)+(b))+(c))-(d))+(e))". Evaluate it generically.
-    tokens = re.findall(r"\d+|[+-]", text)
-    if not tokens or not tokens[0].isdigit():
+    # Expression is a balanced, left-nested chain of integers (which may be
+    # negative) and +/- operators, e.g.
+    # "(((((-412894)-(91245))-(-416845))-(-272025))+(911683))".
+    expr = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("(") and line.endswith(")"):
+            expr = line
+            break
+    if not expr or not re.fullmatch(r"[0-9+\-() ]+", expr):
         raise RuntimeError("cannot parse expression: %r" % text)
-    value = int(tokens[0])
-    i = 1
-    while i + 1 < len(tokens):
-        op = tokens[i]
-        num = int(tokens[i + 1])
-        if op == "+":
-            value += num
-        elif op == "-":
-            value -= num
-        else:
-            raise RuntimeError("unexpected token %r" % op)
-        i += 2
+    value = eval(expr, {"__builtins__": {}}, {})  # noqa: S307 - whitelisted chars
+    if not isinstance(value, int):
+        raise RuntimeError("non-integer result: %r" % (value,))
 
     proc.stdin.write(("%d\n" % value).encode())
     proc.stdin.flush()
